@@ -19,7 +19,7 @@ def mean(x):
 
     Hint: np.sum(x) and len(x).
     """
-    raise NotImplementedError("TODO: write mean")
+    return np.sum(x) / len(x)
 
 
 def median(x):
@@ -28,7 +28,12 @@ def median(x):
     Even count: the average of the two middle values.
     Hint: s = np.sort(x); n = len(s); middle = n // 2; n % 2 tells odd or even.
     """
-    raise NotImplementedError("TODO: write median")
+    s = np.sort(x)
+    n = len(s)
+    middle = n // 2
+    if n % 2 == 1:
+        return s[middle]
+    return (s[middle - 1] + s[middle]) / 2
 
 
 def variance(x, ddof=1):
@@ -36,7 +41,9 @@ def variance(x, ddof=1):
 
     Hint: use your mean function.
     """
-    raise NotImplementedError("TODO: write variance")
+    values = np.asarray(x)
+    differences = values - mean(values)
+    return np.sum(differences ** 2) / (len(values) - ddof)
 
 
 def std(x, ddof=1):
@@ -44,7 +51,7 @@ def std(x, ddof=1):
 
     Hint: the same idea as rmse on Day 1.
     """
-    raise NotImplementedError("TODO: write std")
+    return np.sqrt(variance(x, ddof))
 
 
 def iqr(x):
@@ -52,12 +59,15 @@ def iqr(x):
 
     Hint: np.percentile(x, 25) gives Q1.
     """
-    raise NotImplementedError("TODO: write iqr")
+    q1 = np.percentile(x, 25)
+    q3 = np.percentile(x, 75)
+    return q3 - q1
 
 
 def z_scores(x):
     """(x - mean) / sample std, for every value. Return an array."""
-    raise NotImplementedError("TODO: write z_scores")
+    values = np.asarray(x)
+    return (values - mean(values)) / std(values)
 
 
 def iqr_outliers(x, k=1.5):
@@ -65,7 +75,13 @@ def iqr_outliers(x, k=1.5):
 
     Hint: (x < low) | (x > high)
     """
-    raise NotImplementedError("TODO: write iqr_outliers")
+    values = np.asarray(x)
+    q1 = np.percentile(values, 25)
+    q3 = np.percentile(values, 75)
+    width = q3 - q1
+    low = q1 - k * width
+    high = q3 + k * width
+    return (values < low) | (values > high)
 
 
 def missing_percent(values):
@@ -73,4 +89,6 @@ def missing_percent(values):
 
     Hint: np.isnan(array) gives True for a missing value.
     """
-    raise NotImplementedError("TODO: write missing_percent")
+    array = np.asarray(values, dtype=float)
+    missing = np.isnan(array)
+    return np.sum(missing) / len(array) * 100
