@@ -9,8 +9,13 @@ The full course map is in [notes/ai_ml_book/README.md](../notes/ai_ml_book/READM
 |---|---|---|---|
 | [Part 1 — Start Here](part_01_start_here/README.md) | [Chapter 1 — The ML workflow](part_01_start_here/chapter_01_ml_workflow/README.md) | 1 | ☐ in progress |
 | [Part 1 — Start Here](part_01_start_here/README.md) | [Chapter 2 — First look at data](part_01_start_here/chapter_02_first_look_at_data/README.md) | 2 | ☐ in progress |
+| [Part 1 — Start Here](part_01_start_here/README.md) | [Chapter 3 — Correlation](part_01_start_here/chapter_03_correlation/README.md) | 3 | ☐ in progress |
+| [Part 2 — Regression](part_02_supervised_regression/README.md) | Chapters 4–7 | 4–15 | ☐ not started |
 
-New Part and chapter folders are added when you reach them.
+**Status** shows **your study progress**. "Not started" means the lessons are written and wait for you.
+
+Chapters with several days have one folder for each day: `chapter_NN_name/day_NN_name/`, with the same files.
+To write more days, see [the writing guide](tools/WRITING_GUIDE.md) and check them with `tools/check_day.py`.
 
 ## Folder pattern
 ```text

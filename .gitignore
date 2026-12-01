@@ -27,3 +27,6 @@ scratch/
 
 # Logs
 *.log
+
+# Data with no listed licence: keep local, never publish
+plan120/part_02_supervised_regression/chapter_05_preparing_data/day_09_missing_values_outliers/datasets/ames_houses.csv
