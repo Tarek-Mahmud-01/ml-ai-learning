@@ -11,7 +11,8 @@ The full course map is in [notes/ai_ml_book/README.md](../notes/ai_ml_book/READM
 | [Part 1 — Start Here](part_01_start_here/README.md) | [Chapter 2 — First look at data](part_01_start_here/chapter_02_first_look_at_data/README.md) | 2 | ☐ in progress |
 | [Part 1 — Start Here](part_01_start_here/README.md) | [Chapter 3 — Correlation](part_01_start_here/chapter_03_correlation/README.md) | 3 | ☐ in progress |
 | [Part 2 — Regression](part_02_supervised_regression/README.md) | Chapters 4–7 | 4–15 | ☐ not started |
-| [Part 3 — Classification](part_03_supervised_classification/README.md) | Chapters 8–14 (first part: Days 16–20, 22–28) | 16–28 | ☐ not started |
+| [Part 3 — Classification](part_03_supervised_classification/README.md) | Chapters 8–17 | 16–33 | ☐ not started |
+| [Part 4 — Unsupervised learning](part_04_unsupervised/README.md) | Chapters 18–20 | 34–39 | ☐ not started |
 
 **Status** shows **your study progress**. "Not started" means the lessons are written and wait for you.
 
