@@ -52,8 +52,8 @@ No. I investigate. I correct confirmed errors and keep real cases, perhaps with 
 **16. Your RMSE improved a lot after removing outliers from all data. Any concern?**
 Yes. If validation or test rows were removed, the model is scored on an easier set. The score is not comparable and not realistic.
 
-**17. Is `None` or `NA` in a file always a missing value?**
-No. It can be a real category, such as "no garage". I read the data description and control how the file is parsed.
+**17. Is `None` or `NA` in a file always a missing value? Can missing values hide?**
+No, and yes. `None` can be a real category, such as "no garage". And a file can hide missing values behind a marker such as `?` or `-999`: pandas then finds none, and the number columns become text. I read the data description and tell the parser what marks a missing value (`na_values`).
 
 **18. How do you choose an imputation method?**
 I keep the model fixed, fit each imputer on training data, compare validation scores, check the size of the noise, and prefer a simple method when the results are about equal.

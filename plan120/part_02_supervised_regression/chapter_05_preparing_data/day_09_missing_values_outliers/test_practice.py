@@ -12,10 +12,9 @@ spec = importlib.util.spec_from_file_location("day9_practice", Path(__file__).wi
 practice = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(practice)
 
-HOUSES = pd.read_csv(Path(__file__).with_name("datasets") / "ames_houses.csv",
-                     keep_default_na=False, na_values=[""])
-TRAIN = HOUSES.iloc[np.random.default_rng(42).permutation(len(HOUSES))[:1022]]
-FRONTAGE = TRAIN["LotFrontage"].to_numpy()
+CARS = pd.read_csv(Path(__file__).with_name("datasets") / "automobile.csv", na_values=["?"]).dropna(subset=["price"])
+TRAIN = CARS.iloc[np.random.default_rng(42).permutation(len(CARS))[:121]]
+LOSSES = TRAIN["normalized_losses"].to_numpy()                 # 24 missing values
 
 
 def test_learn_fill_value():
@@ -24,8 +23,8 @@ def test_learn_fill_value():
     assert np.isclose(practice.learn_fill_value(tiny, "median"), 6)
     assert practice.learn_fill_value(np.array([3, 1, 3, np.nan, 1, 2]), "mode") == 1
     for name, library in [("mean", "mean"), ("median", "median"), ("mode", "most_frequent")]:
-        expected = SimpleImputer(strategy=library).fit(FRONTAGE.reshape(-1, 1)).statistics_[0]
-        assert np.isclose(practice.learn_fill_value(FRONTAGE, name), expected)
+        expected = SimpleImputer(strategy=library).fit(LOSSES.reshape(-1, 1)).statistics_[0]
+        assert np.isclose(practice.learn_fill_value(LOSSES, name), expected)
     with pytest.raises(ValueError):
         practice.learn_fill_value(tiny, "magic")
 
@@ -56,9 +55,9 @@ def test_knn_fill_row():
 def test_iqr_fences():
     low, high = practice.iqr_fences(np.array([1, 2, 3, 4, 100]))
     assert np.allclose([low, high], [-1, 7])
-    q1, q3 = TRAIN["LotFrontage"].quantile([0.25, 0.75])
-    assert np.allclose(practice.iqr_fences(FRONTAGE), [q1 - 1.5 * (q3 - q1), q3 + 1.5 * (q3 - q1)])
-    assert np.allclose(practice.iqr_fences(FRONTAGE, k=3), [q1 - 3 * (q3 - q1), q3 + 3 * (q3 - q1)])
+    q1, q3 = TRAIN["normalized_losses"].quantile([0.25, 0.75])
+    assert np.allclose(practice.iqr_fences(LOSSES), [q1 - 1.5 * (q3 - q1), q3 + 1.5 * (q3 - q1)])
+    assert np.allclose(practice.iqr_fences(LOSSES, k=3), [q1 - 3 * (q3 - q1), q3 + 3 * (q3 - q1)])
 
 
 def test_modified_z_scores():
@@ -70,8 +69,8 @@ def test_modified_z_scores():
 
 def test_learn_caps():
     assert np.allclose(practice.learn_caps(np.array([2, 3, 4, 5, 6, 7, 8, 9, 10, 100]), 10, 90), [2.9, 19])
-    series = TRAIN["LotFrontage"]
-    assert np.allclose(practice.learn_caps(FRONTAGE), series.quantile([0.01, 0.99]))
+    series = TRAIN["normalized_losses"]
+    assert np.allclose(practice.learn_caps(LOSSES), series.quantile([0.01, 0.99]))
 
 
 def test_apply_caps():

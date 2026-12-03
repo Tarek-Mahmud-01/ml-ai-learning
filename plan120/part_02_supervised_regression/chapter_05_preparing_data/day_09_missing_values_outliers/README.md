@@ -26,13 +26,9 @@ venv\Scripts\python.exe -m pytest plan120/part_02_supervised_regression/chapter_
 ## Datasets
 | File | Source |
 |---|---|
-| `datasets/ames_houses.csv` | OpenML dataset `house_prices` (id 42165, version 1): 1,460 house sales in Ames, Iowa. OpenML links the Kaggle competition "House Prices: Advanced Regression Techniques" as the original source. OpenML lists no licence (`NA`). This file keeps 19 of the 81 columns |
+| `datasets/automobile.csv` | UCI Machine Learning Repository, "Automobile" ([dataset 10](https://archive.ics.uci.edu/dataset/10/automobile)), also known as "1985 Auto Imports Database". Creator: Jeffrey C. Schlimmer (1987), from Ward's 1985 Automotive Yearbook and two insurance sources. **Licence: Creative Commons Attribution 4.0 International ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/))**, as stated on that page. 205 rows, 26 columns. The file is the original `imports-85.data` with a header row added and hyphens in the column names changed to underscores. Values are unchanged: a missing value is still written `?`, and the make "peugot" keeps the source's spelling |
 | `datasets/titanic.csv` | seaborn example data (a copy of the Day 2 file) |
 
-**`ames_houses.csv` is not in the online repository.** Its source lists no licence, so the book does not publish it.
-The file is only on the computer where this day was written. In a fresh copy of the repository, the code and tests
-that read it will not run. It should be replaced by a dataset that may be shared.
+**Split for the car data:** drop the 4 cars with no price (201 rows are left), then `np.random.default_rng(42).permutation(201)`: the first 121 rows are training, the next 40 validation, the last 40 test. The test rows are not used today.
 
-**Split for the house data:** `np.random.default_rng(42).permutation(1460)`: the first 1,022 rows are training, the next 219 validation, the last 219 test. The test rows are not used today.
-
-**Reading the house file:** use `pd.read_csv(..., keep_default_na=False, na_values=[""])`. With default settings, pandas treats the real answer `None` in `MasVnrType` as missing.
+**Reading the car file:** use `pd.read_csv(..., na_values=["?"])`. The file writes every missing value as `?`, and pandas does not know that by default (lesson section 2).

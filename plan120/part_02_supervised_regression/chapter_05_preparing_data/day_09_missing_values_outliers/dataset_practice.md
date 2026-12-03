@@ -7,11 +7,11 @@ Run the code from this day folder.
 
 | Dataset | One row is... | From |
 |---|---|---|
-| `datasets/ames_houses.csv` | one house sale in Ames, Iowa | OpenML `house_prices` |
+| `datasets/automobile.csv` | one car model sold in the USA in 1985 | UCI "Automobile" (licence CC BY 4.0) |
 | `datasets/titanic.csv` | one passenger | seaborn example data (the same file as Day 2) |
 
-In the house lessons we use the lesson split: 1,022 training and 219 validation rows. We do not use the test rows.
-Read the house file with `keep_default_na=False, na_values=[""]` (lesson section 2).
+In the car lessons we use the lesson split: 121 training and 40 validation rows (after removing the 4 cars with no price). We do not use the test rows.
+Read the car file with `na_values=["?"]` (lesson section 2).
 
 ---
 
@@ -40,16 +40,16 @@ We use all rows here only to **describe** the data. For a model, you would make 
 
 ---
 
-## Lesson 2 — Which way does the bias go? (houses, a simulation)
-**Predict:** you hide `SalePrice` values more often for **expensive** houses. Will the mean of the visible prices be too high or too low? What if a coin decides?
+## Lesson 2 — Which way does the bias go? (cars, a simulation)
+**Predict:** you hide `price` values more often for **expensive** cars. Will the mean of the visible prices be too high or too low? What if a coin decides?
 
 ```python
 import numpy as np
 import pandas as pd
 
-houses = pd.read_csv("datasets/ames_houses.csv", keep_default_na=False, na_values=[""])
-train = houses.iloc[np.random.default_rng(42).permutation(len(houses))[:1022]]
-price = train["SalePrice"]
+cars = pd.read_csv("datasets/automobile.csv", na_values=["?"]).dropna(subset=["price"])
+train = cars.iloc[np.random.default_rng(42).permutation(len(cars))[:121]]
+price = train["price"]
 rank = price.rank(pct=True).to_numpy()
 print("true mean:", round(price.mean()))
 
@@ -63,8 +63,8 @@ for label, chance in [("coin (MCAR)", np.full(len(price), 0.4)),
 
 <details><summary>Check after you try</summary>
 
-With a coin, the mean of the visible values is **very close** to the truth on average.
-When expensive values are hidden more often, it is **too low**. When cheap ones are hidden more often, it is **too high**.
+With a coin, the mean of the visible values is **very close** to the truth on average (13,157 against 13,142).
+When expensive values are hidden more often, it is **too low** (10,631). When cheap ones are hidden more often, it is **too high** (15,660).
 Mean imputation would copy this wrong mean into every hole. Here you know the truth only because **you** made the holes.
 </details>
 
@@ -95,40 +95,55 @@ The standard deviation **falls** (14.53 to 13.02), because 177 new values sit ex
 
 ---
 
-## Lesson 4 — The scaling trap of iterative imputation (houses)
-**Predict:** will a `BayesianRidge` model guess living area equally well with raw and with scaled columns?
+## Lesson 4 — Does scaling help KNN and iterative imputation? (cars)
+**Predict:** you hide 40% of `engine_size` and guess it back from six other columns. Will **scaled** columns give a smaller error than **raw** columns? What if you add a useless column with huge numbers?
+(The noise column is **made up for practice**: random numbers around 10,000.)
 
 ```python
 import numpy as np
 import pandas as pd
-from sklearn.linear_model import BayesianRidge, LinearRegression
+from sklearn.experimental import enable_iterative_imputer  # noqa: F401
+from sklearn.impute import IterativeImputer, KNNImputer
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 
-houses = pd.read_csv("datasets/ames_houses.csv", keep_default_na=False, na_values=[""])
-order = np.random.default_rng(42).permutation(len(houses))
-train, val = houses.iloc[order[:1022]], houses.iloc[order[1022:1241]]
-others = ["OverallQual", "YearBuilt", "TotalBsmtSF", "GarageCars", "LotArea", "FullBath"]
+cars = pd.read_csv("datasets/automobile.csv", na_values=["?"]).dropna(subset=["price"])
+train = cars.iloc[np.random.default_rng(42).permutation(len(cars))[:121]]
+real = ["engine_size", "curb_weight", "wheel_base", "width", "highway_mpg", "symboling", "height"]
+table = train[real].astype(float).copy()
+table["noise"] = np.random.default_rng(7).normal(10_000, 3_000, len(table))
 
-for name, model in [("LinearRegression", LinearRegression()),
-                    ("BayesianRidge, raw columns", BayesianRidge()),
-                    ("BayesianRidge, scaled columns", make_pipeline(StandardScaler(), BayesianRidge()))]:
-    model.fit(train[others], train["GrLivArea"])
-    error = val["GrLivArea"] - model.predict(val[others])
-    print(f"{name:<31}error of the guess (RMSE): {np.sqrt(np.mean(error ** 2)):.0f} sq ft")
+print(f"{'columns':<28}{'KNN raw':>9}{'KNN scaled':>12}{'iter raw':>10}{'iter scaled':>13}")
+for label, columns in [("7 real columns", real), ("7 real + 1 noise column", real + ["noise"])]:
+    errors = {}
+    for seed in range(20):
+        hide = np.random.default_rng(seed).random(len(table)) < 0.4
+        X = table[columns].copy()
+        truth = X.loc[hide, "engine_size"].to_numpy()
+        X.loc[hide, "engine_size"] = np.nan
+        for name, imputer in [("KNN raw", KNNImputer(n_neighbors=5)),
+                              ("KNN scaled", make_pipeline(StandardScaler(), KNNImputer(n_neighbors=5))),
+                              ("iter raw", IterativeImputer(random_state=0)),
+                              ("iter scaled", make_pipeline(StandardScaler(), IterativeImputer(random_state=0)))]:
+            filled = imputer.fit_transform(X)
+            if "scaled" in name:                                   # back to the original units
+                filled = filled * imputer[0].scale_ + imputer[0].mean_
+            errors.setdefault(name, []).append(np.sqrt(np.mean((filled[hide, 0] - truth) ** 2)))
+    print(f"{label:<28}" + "".join(f"{np.mean(errors[k]):>{w}.1f}" for k, w in
+                                    [("KNN raw", 9), ("KNN scaled", 12), ("iter raw", 10), ("iter scaled", 13)]))
 ```
 
 <details><summary>Check after you try</summary>
 
-No. On raw columns the error is about **522** sq ft. On scaled columns it is about **374**, the same as plain linear regression.
-`BayesianRidge` is the default model inside `IterativeImputer`. It shrinks weights, and shrinking treats a column in thousands very differently from a column from 1 to 10.
-Day 14 explains shrinking.
+On the real columns, scaling did **not** help KNN (28.3 raw against 30.1 scaled) and helped iterative imputation a little (26.4 against 25.3). The biggest raw column, `curb_weight`, is also the best clue for engine size, so the raw distance was not misleading.
+With the useless noise column, raw KNN is worse (34.3, against 31.8 scaled), and the iterative imputer hardly changes (27.0 raw, 25.7 scaled).
+Scaling is not a magic fix. It is a cheap habit that protects you when a column with big numbers is a poor clue. Check it, as you checked it here.
 </details>
 
 ---
 
-## Lesson 5 — Fill with house knowledge (houses)
-**Predict:** will rules that use knowledge about houses beat "median + indicator" on validation?
+## Lesson 5 — Fill with car knowledge (cars)
+**Predict:** will rules that use knowledge about cars beat "median + indicator" on validation?
 
 ```python
 import numpy as np
@@ -136,43 +151,43 @@ import pandas as pd
 from sklearn.impute import SimpleImputer
 from sklearn.linear_model import LinearRegression
 
-houses = pd.read_csv("datasets/ames_houses.csv", keep_default_na=False, na_values=[""])
-order = np.random.default_rng(42).permutation(len(houses))
-train, val = houses.iloc[order[:1022]], houses.iloc[order[1022:1241]]
-features = ["GrLivArea", "OverallQual", "YearBuilt", "TotalBsmtSF", "GarageCars",
-            "LotArea", "FullBath", "LotFrontage", "MasVnrArea", "GarageYrBlt"]
+cars = pd.read_csv("datasets/automobile.csv", na_values=["?"]).dropna(subset=["price"])
+order = np.random.default_rng(42).permutation(len(cars))
+train, val = cars.iloc[order[:121]], cars.iloc[order[121:161]]
+features = ["curb_weight", "engine_size", "width", "highway_mpg", "compression_ratio",
+            "normalized_losses", "bore", "stroke", "horsepower", "peak_rpm"]
 
-area_median = train.groupby("Neighborhood")["LotFrontage"].median()       # learned on train
+make_median = train.groupby("make")["normalized_losses"].median()       # learned on train
 
-def house_rules(part):
+def car_rules(part):
     X = part[features].copy()
-    X["frontage_missing"] = X["LotFrontage"].isna().astype(int)
-    X["no_garage"] = X["GarageYrBlt"].isna().astype(int)
-    X["LotFrontage"] = (X["LotFrontage"].fillna(part["Neighborhood"].map(area_median))
-                        .fillna(train["LotFrontage"].median()))
-    X["MasVnrArea"] = X["MasVnrArea"].fillna(0)
-    X["GarageYrBlt"] = X["GarageYrBlt"].fillna(X["YearBuilt"])
+    X["losses_missing"] = X["normalized_losses"].isna().astype(int)
+    X["rotary"] = (part["engine_type"] == "rotor").astype(int)          # no bore or stroke exists
+    X["normalized_losses"] = (X["normalized_losses"].fillna(part["make"].map(make_median))
+                              .fillna(train["normalized_losses"].median()))
+    for column in ["bore", "stroke", "horsepower", "peak_rpm"]:
+        X[column] = X[column].fillna(train[column].median())
     return X
 
 simple = SimpleImputer(strategy="median", add_indicator=True).fit(train[features])
 for name, A, B in [("median + indicator", simple.transform(train[features]), simple.transform(val[features])),
-                   ("house rules", house_rules(train), house_rules(val))]:
-    model = LinearRegression().fit(A, train["SalePrice"])
-    error = val["SalePrice"] - model.predict(B)
+                   ("car rules", car_rules(train), car_rules(val))]:
+    model = LinearRegression().fit(A, train["price"])
+    error = val["price"] - model.predict(B)
     print(f"{name:<20}val RMSE {np.sqrt(np.mean(error ** 2)):.0f}  MAE {error.abs().mean():.0f}")
 ```
 
 <details><summary>Check after you try</summary>
 
-They are **almost the same**: 34,493 for median + indicator and 34,501 for house rules (RMSE).
-The rules make more **sense** (a missing garage is not an average garage), but these columns have little effect on this linear model's score.
+They are **almost the same**: 3,707 for median + indicator and 3,726 for car rules (RMSE).
+The rules make more **sense** (a rotary engine has no bore, so it gets its own flag; a rating can come from cars of the same make), but only a few validation cells are filled differently, so the score hardly moves.
 Good reasons and a better score are two different things. Report both honestly.
 </details>
 
 ---
 
-## Lesson 6 — Is the winner real? (houses)
-**Predict:** "iterative + indicator" had the best RMSE in the lesson. Will it still win if the 219 validation rows are re-sampled?
+## Lesson 6 — Is the winner real? (cars)
+**Predict:** "iterative + indicator" had the best RMSE in the lesson. Will it still win if the 40 validation rows are re-sampled?
 
 ```python
 import numpy as np
@@ -183,16 +198,16 @@ from sklearn.linear_model import LinearRegression
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 
-houses = pd.read_csv("datasets/ames_houses.csv", keep_default_na=False, na_values=[""])
-order = np.random.default_rng(42).permutation(len(houses))
-train, val = houses.iloc[order[:1022]], houses.iloc[order[1022:1241]]
-features = ["GrLivArea", "OverallQual", "YearBuilt", "TotalBsmtSF", "GarageCars",
-            "LotArea", "FullBath", "LotFrontage", "MasVnrArea", "GarageYrBlt"]
+cars = pd.read_csv("datasets/automobile.csv", na_values=["?"]).dropna(subset=["price"])
+order = np.random.default_rng(42).permutation(len(cars))
+train, val = cars.iloc[order[:121]], cars.iloc[order[121:161]]
+features = ["curb_weight", "engine_size", "width", "highway_mpg", "compression_ratio",
+            "normalized_losses", "bore", "stroke", "horsepower", "peak_rpm"]
 
 def errors(imputer):
     imputer.fit(train[features])
-    model = LinearRegression().fit(imputer.transform(train[features]), train["SalePrice"])
-    return (val["SalePrice"] - model.predict(imputer.transform(val[features]))).to_numpy()
+    model = LinearRegression().fit(imputer.transform(train[features]), train["price"])
+    return (val["price"] - model.predict(imputer.transform(val[features]))).to_numpy()
 
 best = errors(make_pipeline(StandardScaler(), IterativeImputer(random_state=0, add_indicator=True)))
 others = {"median": errors(SimpleImputer(strategy="median")),
@@ -210,10 +225,10 @@ for name, other in others.items():
 
 <details><summary>Check after you try</summary>
 
-Against **median**, the range is about **−721 to +32**. It includes 0. Iterative + indicator wins in about 94% of re-samples, **not** in all.
-Against **median + indicator**, the range is about **−281 to −13** (it wins in about 97%). It does not include 0, but the gain is only a few hundred dollars **or less**.
-"Probably a little better" and "better enough to matter" are two different questions.
-We also chose this winner after seeing the scores, so treat such small differences with care.
+Against **median**, the range is about **−331 to −23**. It does not include 0, and iterative + indicator wins in about 97% of re-samples.
+Against **median + indicator**, the range is about **−64 to +20** (it wins in about 80%). It includes 0, so the gain is **not certain**, and it is at most a few dozen dollars on an RMSE of about 3,700.
+Most of the lead over plain median comes from the **indicator**, not from the smarter fill.
+We also chose this winner after seeing the scores, and 40 rows is a small exam, so treat such small differences with care.
 </details>
 
 ---
